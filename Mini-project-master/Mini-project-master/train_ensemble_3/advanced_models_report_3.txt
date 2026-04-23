@@ -1,0 +1,49 @@
+
+==========================================
+BINARY DETECTION RESULTS (BENIGN VS ATTACK)
+==========================================
+
+[1] HistGradientBoostingClassifier 
+- Accuracy: 99.9930%
+- Time: 51.99s
+Classification Report:
+              precision    recall  f1-score   support
+
+           0     0.9999    1.0000    0.9999     50056
+           1     1.0000    0.9999    0.9999     49944
+
+    accuracy                         0.9999    100000
+   macro avg     0.9999    0.9999    0.9999    100000
+weighted avg     0.9999    0.9999    0.9999    100000
+
+
+[2] Deep Real-Time LSTM Network (TensorFlow)
+- Accuracy: 99.9870%
+- Time: 157.15s
+Classification Report:
+              precision    recall  f1-score   support
+
+           0     0.9999    0.9999    0.9999     50056
+           1     0.9999    0.9999    0.9999     49944
+
+    accuracy                         0.9999    100000
+   macro avg     0.9999    0.9999    0.9999    100000
+weighted avg     0.9999    0.9999    0.9999    100000
+
+
+[3] Soft-Voting Ensemble (HGBC + LSTM)
+- Accuracy: 99.9930%
+Classification Report:
+              precision    recall  f1-score   support
+
+           0     0.9999    1.0000    0.9999     50056
+           1     1.0000    0.9999    0.9999     49944
+
+    accuracy                         0.9999    100000
+   macro avg     0.9999    0.9999    0.9999    100000
+weighted avg     0.9999    0.9999    0.9999    100000
+
+
+* 0 = Benign Traffic
+* 1 = Attack Traffic (Mirai + Gafgyt)
+* Multi-class classification completely removed for targeted threat identification.

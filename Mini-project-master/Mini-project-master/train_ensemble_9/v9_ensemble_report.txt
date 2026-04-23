@@ -1,0 +1,18 @@
+Accuracy: 98.35%
+
+                precision    recall  f1-score   support
+
+        benign       1.00      1.00      1.00      7500
+  gafgyt.combo       0.94      0.91      0.93      7500
+   gafgyt.junk       0.91      0.94      0.93      7500
+   gafgyt.scan       1.00      1.00      1.00      7500
+  gafgyt.flood       1.00      1.00      1.00      7500
+     mirai.ack       1.00      1.00      1.00      7500
+    mirai.scan       1.00      1.00      1.00      7500
+     mirai.syn       1.00      1.00      1.00      7500
+     mirai.udp       0.99      1.00      0.99      7500
+mirai.udpplain       1.00      1.00      1.00      7500
+
+      accuracy                           0.98     75000
+     macro avg       0.98      0.98      0.98     75000
+  weighted avg       0.98      0.98      0.98     75000

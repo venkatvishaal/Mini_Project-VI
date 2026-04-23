@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N-BaIoT IDS V9.5 — Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0e17;--card:#111827;--border:#1e293b;--accent:#6366f1;--accent2:#22d3ee;--red:#ef4444;--green:#22c55e;--yellow:#eab308;--orange:#f97316;--text:#e2e8f0;--muted:#64748b}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.header{background:linear-gradient(135deg,#111827 0%,#1e1b4b 100%);padding:20px 32px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.header h1{font-size:1.4rem;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header .badge{background:var(--accent);color:#fff;padding:4px 12px;border-radius:20px;font-size:.75rem;font-weight:600}
+.header .badge.live{background:var(--red);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:20px 32px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;transition:transform .2s}
+.card:hover{transform:translateY(-2px)}
+.card .label{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.card .value{font-size:2rem;font-weight:700;font-family:'JetBrains Mono',monospace}
+.card .value.green{color:var(--green)}.card .value.red{color:var(--red)}.card .value.accent{color:var(--accent)}.card .value.cyan{color:var(--accent2)}
+.main{display:grid;grid-template-columns:2fr 1fr;gap:16px;padding:0 32px 20px}
+.full{grid-column:1/-1}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+.chart-card h3{font-size:.9rem;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.05em}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th{text-align:left;padding:8px 12px;color:var(--muted);border-bottom:1px solid var(--border);font-weight:500;text-transform:uppercase;letter-spacing:.05em;font-size:.7rem}
+td{padding:6px 12px;border-bottom:1px solid rgba(30,41,59,.5);font-family:'JetBrains Mono',monospace;font-size:.75rem}
+tr:hover{background:rgba(99,102,241,.05)}
+.threat-badge{padding:2px 8px;border-radius:4px;font-size:.65rem;font-weight:600;text-transform:uppercase}
+.threat-CRITICAL{background:rgba(239,68,68,.15);color:var(--red)}
+.threat-HIGH{background:rgba(249,115,22,.15);color:var(--orange)}
+.threat-MEDIUM{background:rgba(234,179,8,.15);color:var(--yellow)}
+.threat-LOW{background:rgba(234,179,8,.1);color:#a3a825}
+.threat-SAFE{background:rgba(34,197,94,.1);color:var(--green)}
+.btn{background:linear-gradient(135deg,var(--accent),#818cf8);color:#fff;border:none;padding:10px 24px;border-radius:8px;font-weight:600;cursor:pointer;font-size:.85rem;transition:all .2s}
+.btn:hover{transform:scale(1.05);box-shadow:0 0 20px rgba(99,102,241,.4)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.phase-indicator{display:flex;gap:6px;align-items:center}
+.phase-dot{width:10px;height:10px;border-radius:50%;background:var(--border);transition:background .3s}
+.phase-dot.active{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.phase-dot.done{background:var(--green)}
+canvas{max-height:250px}
+</style>
+</head>
+<body>
+<div class="header">
+  <div><h1>🛡️ N-BaIoT IDS V9.5 — Adversarial Command Center</h1><p style="color:var(--muted);font-size:.75rem;margin-top:4px">Battle-Hardened WGAN-GP + HGBC Engine | 98.35% Accuracy</p></div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="phase-indicator"><span style="color:var(--muted);font-size:.7rem">PHASE:</span><div class="phase-dot" id="p1"></div><div class="phase-dot" id="p2"></div><div class="phase-dot" id="p3"></div><div class="phase-dot" id="p4"></div><div class="phase-dot" id="p5"></div></div>
+    <span class="badge" id="statusBadge">IDLE</span>
+    <button class="btn" id="startBtn" onclick="startSim()">▶ Launch Simulation</button>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card"><div class="label">Total Packets</div><div class="value cyan" id="totalVal">0</div></div>
+  <div class="card"><div class="label">Benign (Clear)</div><div class="value green" id="benignVal">0</div></div>
+  <div class="card"><div class="label">Alerts Triggered</div><div class="value red" id="alertVal">0</div></div>
+  <div class="card"><div class="label">Detection Rate</div><div class="value accent" id="rateVal">0%</div></div>
+</div>
+
+<div class="main">
+  <div class="chart-card"><h3>Live Confidence Scores</h3><canvas id="confChart"></canvas></div>
+  <div class="chart-card"><h3>Attack Distribution</h3><canvas id="classChart"></canvas></div>
+</div>
+
+<div style="padding:0 32px 32px">
+  <div class="chart-card full"><h3>🔴 Live Alert Feed</h3>
+    <div style="max-height:350px;overflow-y:auto" id="tableWrap">
+    <table><thead><tr><th>#</th><th>Time</th><th>Source IP</th><th>Classification</th><th>Threat</th><th>Confidence</th></tr></thead>
+    <tbody id="eventBody"></tbody></table></div>
+  </div>
+</div>
+
+<script>
+const confCtx=document.getElementById('confChart').getContext('2d');
+const confChart=new Chart(confCtx,{type:'line',data:{labels:[],datasets:[{label:'Confidence %',data:[],borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,.1)',fill:true,tension:.4,pointRadius:0,borderWidth:2}]},options:{responsive:true,animation:false,scales:{y:{min:0,max:100,grid:{color:'#1e293b'},ticks:{color:'#64748b'}},x:{display:false}},plugins:{legend:{display:false}}}});
+
+const classCtx=document.getElementById('classChart').getContext('2d');
+const classChart=new Chart(classCtx,{type:'doughnut',data:{labels:[],datasets:[{data:[],backgroundColor:['#22c55e','#f97316','#eab308','#a3e635','#ef4444','#ec4899','#8b5cf6','#6366f1','#3b82f6','#22d3ee'],borderWidth:0}]},options:{responsive:true,animation:false,plugins:{legend:{position:'right',labels:{color:'#94a3b8',font:{size:10},padding:8}}}}});
+
+let polling=null;
+function startSim(){
+  fetch('/api/start');
+  document.getElementById('startBtn').disabled=true;
+  if(!polling) polling=setInterval(fetchStatus,500);
+}
+function fetchStatus(){
+  fetch('/api/status').then(r=>r.json()).then(d=>{
+    document.getElementById('totalVal').textContent=d.total;
+    document.getElementById('benignVal').textContent=d.benign;
+    document.getElementById('alertVal').textContent=d.alerts;
+    document.getElementById('rateVal').textContent=d.detection_rate+'%';
+    const badge=document.getElementById('statusBadge');
+    if(d.running){badge.textContent='SCANNING';badge.className='badge live'}
+    else if(d.total>0){badge.textContent='COMPLETE';badge.className='badge';document.getElementById('startBtn').disabled=false}
+
+    for(let i=1;i<=5;i++){const dot=document.getElementById('p'+i);if(i<d.phase)dot.className='phase-dot done';else if(i===d.phase)dot.className='phase-dot active';else dot.className='phase-dot'}
+
+    confChart.data.labels=d.confidence_history.map((_,i)=>i);
+    confChart.data.datasets[0].data=d.confidence_history;
+    confChart.update();
+
+    const labels=Object.keys(d.class_counts).filter(k=>d.class_counts[k]>0);
+    classChart.data.labels=labels;
+    classChart.data.datasets[0].data=labels.map(k=>d.class_counts[k]);
+    classChart.update();
+
+    const tbody=document.getElementById('eventBody');
+    const events=d.events.slice().reverse();
+    tbody.innerHTML=events.map(e=>`<tr style="opacity:${e.is_alert?1:.5}"><td>${e.id}</td><td>${e.time}</td><td>${e.src}</td><td>${e.class}</td><td><span class="threat-badge threat-${e.threat}">${e.threat}</span></td><td style="color:${e.confidence>70?'#ef4444':e.confidence>50?'#eab308':'#22c55e'}">${e.confidence}%</td></tr>`).join('');
+    document.getElementById('tableWrap').scrollTop=0;
+
+    if(!d.running&&d.total>0){clearInterval(polling);polling=null}
+  });
+}
+</script>
+</body>
+</html>

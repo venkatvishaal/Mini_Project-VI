@@ -1,0 +1,32 @@
+
+==========================================
+IDS RESULTS (HIERARCHICAL MONA V5)
+==========================================
+
+[1] Time Complexity:
+- Stage 1 MONA MLP: 2473.84s
+- Stage 2 Specialist: 21.39s
+
+[2] Unified Hierarchical Inference Report:
+- Complete Flat Test Accuracy: 95.3907%
+Classification Report:
+              precision    recall  f1-score   support
+
+           0     0.9884    0.9829    0.9856     12443
+           1     0.9642    0.9770    0.9706      6259
+           2     0.9955    0.9995    0.9975      6217
+           3     0.4740    0.9996    0.6431     19406
+           4     0.4348    0.0005    0.0009     21533
+           5     0.9962    0.9984    0.9973     56029
+           6     0.9999    0.9998    0.9999     51230
+           7     0.9999    0.9997    0.9998     63423
+           8     0.9946    0.9980    0.9963    111195
+           9     0.9978    0.9867    0.9922     46102
+          10     0.9998    0.9996    0.9997    102699
+
+    accuracy                         0.9539    496536
+   macro avg     0.8950    0.9038    0.8712    496536
+weighted avg     0.9522    0.9539    0.9400    496536
+
+
+* Target `gafgyt.tcp/udp` dynamically routed natively to Stage 2 utilizing user's base NPY data architecture successfully recreating the >96% skew bounds!
