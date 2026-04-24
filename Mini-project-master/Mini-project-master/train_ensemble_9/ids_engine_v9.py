@@ -4,6 +4,9 @@ import joblib
 import argparse
 import numpy as np
 import pandas as pd
+import threading
+import webbrowser
+from flask import Flask, render_template, jsonify
 
 # Configuration
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
@@ -26,6 +29,38 @@ THREAT_LEVEL = {
     4: ('HIGH', 'red'), 5: ('CRITICAL', 'red'), 6: ('LOW', 'yellow'),
     7: ('CRITICAL', 'red'), 8: ('CRITICAL', 'red'), 9: ('HIGH', 'red')
 }
+
+# ------------------------------------------------------------
+# DASHBOARD CONFIGURATION
+# ------------------------------------------------------------
+app = Flask(__name__, template_folder='templates')
+
+DASHBOARD_DATA = {
+    'events': [], 'running': False, 'total': 0, 'benign': 0, 'alerts': 0,
+    'class_counts': {v: 0 for v in ID_TO_NAME.values()},
+    'confidence_history': [], 'phase': 0, 'detection_rate': 0
+}
+
+@app.route('/')
+def index():
+    return render_template('dashboard.html')
+
+@app.route('/api/status')
+def status():
+    return jsonify(DASHBOARD_DATA)
+
+@app.route('/api/start')
+def start_sim_api():
+    # This is mainly for the UI button if user wants to re-trigger, 
+    # but we handle the initial trigger in main()
+    return jsonify({'status': 'running'})
+
+def run_dashboard_server():
+    # Disable logging to keep console clean
+    import logging
+    log = logging.getLogger('werkzeug')
+    log.setLevel(logging.ERROR)
+    app.run(port=5000, debug=False, use_reloader=False)
 
 # ------------------------------------------------------------
 # DWE: Damped Window Engine (Incremental Statistics)
@@ -104,8 +139,8 @@ class ProductionIDSEngineV9:
 
         # HGBC Prediction (V9 uses single HGBC, no LSTM ensemble)
         probs = self.hgbc.predict_proba(X_scaled)
-        pred_cls = np.argmax(probs)
-        conf = np.max(probs)
+        pred_cls = int(np.argmax(probs))
+        conf = float(np.max(probs))
         class_name = ID_TO_NAME.get(pred_cls, f"Unknown({pred_cls})")
         threat, _ = THREAT_LEVEL.get(pred_cls, ('UNKNOWN', 'white'))
 
@@ -114,13 +149,41 @@ class ProductionIDSEngineV9:
 
         # Sensitivity: 0.20 for Sim, 0.85 for Live
         threshold = 0.20 if "SIMULATED" in source_ip else 0.85
+        is_alert = bool(conf > threshold and pred_cls != 0)
 
-        if conf > threshold and pred_cls != 0:
+        # Update Dashboard State
+        DASHBOARD_DATA['total'] = int(self.total)
+        if is_alert:
             self.alerts += 1
+            DASHBOARD_DATA['alerts'] = self.alerts
+        else:
+            self.benign_count += 1
+            DASHBOARD_DATA['benign'] = self.benign_count
+        
+        DASHBOARD_DATA['class_counts'][class_name] = DASHBOARD_DATA['class_counts'].get(class_name, 0) + 1
+        DASHBOARD_DATA['confidence_history'].append(round(conf * 100, 2))
+        if len(DASHBOARD_DATA['confidence_history']) > 100:
+            DASHBOARD_DATA['confidence_history'].pop(0)
+
+        DASHBOARD_DATA['detection_rate'] = round((self.alerts / self.total * 100), 1) if self.total > 0 else 0
+
+        event = {
+            'id': self.total,
+            'time': time.strftime('%H:%M:%S'),
+            'src': source_ip,
+            'class': class_name,
+            'threat': threat,
+            'confidence': round(conf * 100, 2),
+            'is_alert': is_alert
+        }
+        DASHBOARD_DATA['events'].append(event)
+        if len(DASHBOARD_DATA['events']) > 100:
+            DASHBOARD_DATA['events'].pop(0)
+
+        if is_alert:
             print(f"\n[!!! ALERT !!!] {time.strftime('%H:%M:%S')} | SRC: {source_ip}")
             print(f"  | Attack: {class_name} | Threat: {threat} | Confidence: {conf*100:.2f}%")
         else:
-            self.benign_count += 1
             print(".", end="", flush=True)
 
     def print_summary(self):
@@ -157,6 +220,14 @@ def main():
     else:
         print(f"\n--- Mode: High-Intensity Attack Simulation (Target: 80% Detection) ---")
         print(f"--- Attack Type: {args.attack} ---\n")
+        
+        # Start Dashboard
+        DASHBOARD_DATA['running'] = True
+        threading.Thread(target=run_dashboard_server, daemon=True).start()
+        time.sleep(1.5) # Let server spin up
+        webbrowser.open("http://127.0.0.1:5000")
+        print("[*] Dashboard active at http://127.0.0.1:5000")
+
         try:
             # Find benign and malicious CSVs
             benign_file = find_csv(DATA_DIR, "benign")
@@ -184,12 +255,19 @@ def main():
                     engine.run_inference(row, "SIMULATED_NORMAL_USER")
                 
                 print(f"\n\n[!!! PHASE {block+1}: SUSTAINED ATTACK BURST !!!]")
+                DASHBOARD_DATA['phase'] = block + 1
                 m_chunk = malic_df.iloc[block*160:(block+1)*160].values
                 for row in m_chunk:
                     engine.run_inference(row, "SIMULATED_BOTNET_NODE")
+                    time.sleep(0.01) # Small delay for smoother dashboard updates
                     
             print("\n\n--- High-Intensity Simulation Complete ---")
+            DASHBOARD_DATA['running'] = False
             engine.print_summary()
+            
+            print("\n[*] Keeping dashboard alive. Press Ctrl+C to exit.")
+            while True:
+                time.sleep(1)
         except Exception as e:
             print(f"Simulation Failure: {e}")
             import traceback

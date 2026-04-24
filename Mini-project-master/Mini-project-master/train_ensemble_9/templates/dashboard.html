@@ -117,6 +117,10 @@ function fetchStatus(){
     if(!d.running&&d.total>0){clearInterval(polling);polling=null}
   });
 }
+window.onload=()=>{
+  polling=setInterval(fetchStatus,500);
+  document.getElementById('startBtn').disabled=true;
+};
 </script>
 </body>
 </html>
